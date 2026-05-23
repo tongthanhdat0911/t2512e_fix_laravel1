@@ -23,9 +23,10 @@ class DoctorController extends Controller
         $doctorId = Auth::user()->doctor->id;
 
         // Thống kê nhanh
+        // Count confirmed bookings only for dashboard quick stat
         $countBookings = Booking::whereHas('timeSlot.doctorSchedule', function($q) use ($doctorId) {
             $q->where('doctor_id', $doctorId);
-        })->count();
+        })->where('status', 1)->count();
 
         return view('layouts.doctordashboard', compact('countBookings'));
     }
@@ -247,7 +248,9 @@ class DoctorController extends Controller
     {
         $slot = \App\Models\TimeSlot::findOrFail($request->slot_id);
 
-        if ($slot->current_patient > 0) {
+        // Only prevent edits when there are confirmed bookings for this slot
+        $hasConfirmed = Booking::where('slot_id', $slot->id)->where('status', 1)->exists();
+        if ($hasConfirmed) {
             return redirect()->back()->with('error', 'Không thể sửa ca đã có người đặt!');
         }
 
@@ -264,7 +267,8 @@ class DoctorController extends Controller
     {
         $slot = \App\Models\TimeSlot::findOrFail($id);
 
-        if ($slot->current_patient > 0) {
+        $hasConfirmed = Booking::where('slot_id', $slot->id)->where('status', 1)->exists();
+        if ($hasConfirmed) {
             return response()->json(['message' => 'Không thể xóa ca đã có người đặt!'], 400);
         }
 
@@ -280,9 +284,10 @@ class DoctorController extends Controller
 
         if (!empty($ids)) {
             // Kiểm tra xem có ca nào trong đợt này đã có khách đặt chưa
-            $hasBooking = \App\Models\TimeSlot::whereIn('schedule_id', $ids)
-                ->where('current_patient', '>', 0)
-                ->exists();
+            // Check only confirmed bookings (status=1) so pending/unpaid bookings don't block deletion
+            $hasBooking = \App\Models\Booking::whereIn('slot_id', function($q) use ($ids) {
+                    $q->select('id')->from('time_slots')->whereIn('schedule_id', $ids);
+                })->where('status', 1)->exists();
 
             if ($hasBooking) {
                 return redirect()->back()->with('error', 'Không thể xóa đợt này vì đã có ca khám có bệnh nhân đặt lịch!');

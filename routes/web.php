@@ -50,6 +50,8 @@ Route::middleware(['auth','role:patient'])->prefix('patient')->name('patient.')-
 
     // 5. Quản lý lịch hẹn
     Route::get('/appointments', [PatientController::class, 'appointments'])->name('appointments');
+    // Cancel a booking (patient) - accepts DELETE via form method spoofing
+    Route::delete('/appointments/{id}', [PatientController::class, 'cancelBooking'])->name('appointments.cancel');
 
     // 6. Thông báo huỷ lịch
     Route::post('/notifications/{id}/read', [PatientController::class, 'markNotificationRead'])->name('notifications.read');

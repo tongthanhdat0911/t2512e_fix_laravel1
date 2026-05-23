@@ -253,7 +253,7 @@
                 </span>
 
                 @if(in_array($booking->status, [0, 1]))
-                    <form action="#" method="POST">
+                    <form action="{{ route('patient.appointments.cancel', $booking->id) }}" method="POST">
                         @csrf @method('DELETE')
                         <button type="submit" class="btn-cancel"
                             onclick="return confirm('Bạn chắc chắn muốn huỷ lịch hẹn này?')">

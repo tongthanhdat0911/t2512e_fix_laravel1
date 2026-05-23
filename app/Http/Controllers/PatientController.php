@@ -188,8 +188,12 @@ class PatientController extends Controller
                             ->where('end_time', $slotEnd->format('H:i'))
                             ->first();
                         if ($ts) {
-                            $available = max(0, $ts->max_patient - $ts->current_patient);
-                            $current = $ts->current_patient;
+                            // Count only confirmed bookings (status = 1) so unpaid/pending bookings do not reserve the slot
+                            $confirmedCount = \App\Models\Booking::where('slot_id', $ts->id)
+                                ->where('status', 1)
+                                ->count();
+                            $available = max(0, $ts->max_patient - $confirmedCount);
+                            $current = $confirmedCount;
                             $timeSlotId = $ts->id;
                         }
                     }
@@ -270,16 +274,11 @@ class PatientController extends Controller
         $booking = Booking::create([
             'slot_id' => $slot->id,
             'patient_id' => $patient->id,
+            // NOTE: do NOT reserve the timeslot yet. Reservation (increment current_patient)
+            // will be performed only after successful payment (deposit) in PaymentController.
             'status' => 0,
             'created_by' => auth()->id(),
         ]);
-
-        // Cập nhật số người đã đặt vào TimeSlot
-        $slot->increment('current_patient');
-
-        if ($slot->current_patient >= $slot->max_patient) {
-            $slot->update(['status' => 0]);
-        }
 
         // Tạo thông báo như cũ
         $doctor = $schedule->doctor ?? Doctor::find($doctorId);
@@ -315,5 +314,34 @@ class PatientController extends Controller
 
         // Redirect to PayPal to complete deposit/payment before confirming the booking
         return redirect()->route('payment.paypal.create', $booking->id);
+    }
+
+    // Patient cancels a booking
+    public function cancelBooking($id)
+    {
+        $patient = auth()->user()->patient;
+        if (!$patient) return back()->with('error', 'Không tìm thấy bệnh nhân.');
+
+        $booking = Booking::where('id', $id)->where('patient_id', $patient->id)->firstOrFail();
+
+        // If booking already confirmed, decrement the timeslot confirmed count (i.e. current_patient)
+        if ($booking->status == 1 && $booking->timeSlot) {
+            $slot = $booking->timeSlot;
+            // Use DB transaction to avoid race conditions
+            \DB::transaction(function() use ($slot) {
+                $ts = \App\Models\TimeSlot::where('id', $slot->id)->lockForUpdate()->first();
+                if ($ts && $ts->current_patient > 0) {
+                    $ts->decrement('current_patient');
+                    if ($ts->current_patient < $ts->max_patient) {
+                        $ts->update(['status' => 1]);
+                    }
+                }
+            });
+        }
+
+        // Mark booking as cancelled
+        $booking->update(['status' => 3, 'patient_read' => 0]);
+
+        return back()->with('success', 'Đã huỷ lịch hẹn thành công.');
     }
 }
