@@ -10,21 +10,22 @@ use App\Http\Controllers\AppointmentController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\PatientController;
 use App\Http\Controllers\NotificationController;
-//Route::get('/', function () {
-//    return view('home');
-//});
-Route::get('/homepage', [HomeController::class, 'index']);
-
+// Landing page (public)
 Route::get('/', function () {
+    return view('welcome');
+})->name('landing');
+
+// Traditional homepage route (can be used for a logged-in dashboard landing)
+Route::get('/homepage', [HomeController::class, 'index'])->name('homepage');
+
+// Login page (named route 'login')
+Route::get('/login', function () {
     return view('auth');
 })->name('login');
-//Route::get('/login', function () {
-//    return view('auth');
-//})->name('login');
 
 Route::post('/auth', [AuthController::class, 'handleAuth']);
 
-Route::post('/logout', [AuthController::class, 'logout']);
+Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 Route::get('/appointment',[AppointmentController::class,'create']
 

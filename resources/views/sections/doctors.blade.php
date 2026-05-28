@@ -17,6 +17,14 @@
 
     </div>
 
+    @php
+        // Safe defaults to avoid undefined variable errors when this section is included
+        $featuredDoctor = $featuredDoctor ?? null;
+        $northDoctors   = $northDoctors ?? ($doctorsHaNoi ?? collect());
+        $centralDoctors = $centralDoctors ?? ($doctorsDaNang ?? collect());
+        $southDoctors   = $southDoctors ?? ($doctorsHCM ?? collect());
+    @endphp
+
     <!-- Featured Doctor -->
     @if($featuredDoctor)
 
